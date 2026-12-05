@@ -729,7 +729,7 @@ test = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "numpy", specifier = ">=2.5.5" }]
+requires-dist = [{ name = "numpy", specifier = ">=2.4.6" }]
 
 [package.metadata.requires-dev]
 dev = [

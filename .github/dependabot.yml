@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: "uv"
     directory: "/"
+    # Update uv.lock, but leave a lower bound alone while it still admits the
+    # new release. The default raised numpy>=2.4.6 to >=2.5.5 in #42, a floor
+    # simcheck does not need, and every fleet repo that tests with simcheck at
+    # numpy 2.4.6 stopped resolving.
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: "weekly"
       day: "monday"
