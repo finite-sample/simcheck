@@ -45,6 +45,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .results import _shifted
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .results import MonteCarloResult
 
@@ -70,6 +72,12 @@ __all__ = [
 # trips it -- roughly one false failure in 370 -- and tight enough to catch a 20%
 # error in a reported standard error at a few hundred replicates.
 GATE_SIGMAS = 3.0
+
+
+def _check_sigmas(sigmas: float) -> None:
+    """Reject slack that would turn a failed comparison into a pass."""
+    if not math.isfinite(sigmas) or sigmas < 0:
+        raise ValueError(f"sigmas must be finite and nonnegative, got {sigmas}")
 
 
 def binomial_band(
@@ -98,8 +106,7 @@ def binomial_band(
         raise ValueError(f"nominal must be a probability, got {nominal}")
     if reps <= 0:
         raise ValueError(f"reps must be positive, got {reps}")
-    if sigmas < 0:
-        raise ValueError(f"sigmas must be non-negative, got {sigmas}")
+    _check_sigmas(sigmas)
     spread = sigmas * float(np.sqrt(nominal * (1.0 - nominal) / reps))
     return max(0.0, nominal - spread), min(1.0, nominal + spread)
 
@@ -329,7 +336,7 @@ def _relative_sd_error(values: np.ndarray) -> float:
     count = len(values)
     if count < 2:
         raise ValueError(f"a standard deviation needs at least two values, got {count}")
-    sample = np.asarray(values, dtype=float)
+    sample = _shifted(np.asarray(values, dtype=float))
     spread = float(np.std(sample, ddof=1))
     kurtosis = 3.0
     if spread:
@@ -384,7 +391,13 @@ def _gap_is_unresolved(gap: float, standard_error: float, sigmas: float) -> bool
 
     Returns:
         bool: True when the claim is not established.
+
+    Raises:
+        ValueError: If the gap or its standard error is nonfinite.
     """
+    _check_sigmas(sigmas)
+    if not math.isfinite(gap) or not math.isfinite(standard_error):
+        raise ValueError("the comparison requires a finite gap and standard error")
     if standard_error == 0.0:
         return gap <= 0.0
     return gap <= sigmas * standard_error
@@ -474,6 +487,7 @@ def assert_unbiased(
             no spread against which to tell bias from noise.
         AssertionError: If the bias t statistic exceeds the gate.
     """
+    _check_sigmas(sigmas)
     if result.reps < 2:
         raise ValueError(
             f"{label or 'this study'}: a single replicate has no spread, so its "
@@ -573,6 +587,7 @@ def se_ratio_tolerance(result: MonteCarloResult, sigmas: float = GATE_SIGMAS) ->
             ``if abs(ratio - 1) > tolerance: raise``, gets ``False`` from every
             comparison with NaN and so passes silently.
     """
+    _check_sigmas(sigmas)
     if result.reps < 2:
         raise ValueError(
             "a single replicate has no spread, so its reported standard error "
@@ -627,8 +642,9 @@ def assert_se_calibrated(
             estimator did not vary at all across replicates, or if it reported no
             standard error to check.
     """
-    if tolerance is not None and tolerance <= 0:
-        raise ValueError(f"tolerance must be positive, got {tolerance}")
+    _check_sigmas(sigmas)
+    if tolerance is not None and (not math.isfinite(tolerance) or tolerance <= 0):
+        raise ValueError(f"tolerance must be positive and finite, got {tolerance}")
     if not result.sampling_sd:
         raise AssertionError(
             f"{label}: the estimator did not vary across {result.reps} "
@@ -645,7 +661,7 @@ def assert_se_calibrated(
         )
     derived = tolerance is None
     band = se_ratio_tolerance(result, sigmas) if derived else float(tolerance)
-    if abs(ratio - 1.0) > band:
+    if not math.isfinite(band) or abs(ratio - 1.0) > band:
         source = (
             f"{sigmas:g} Monte Carlo standard errors of the ratio at "
             f"{result.reps} replicates"
@@ -718,8 +734,9 @@ def assert_intervals_informative(
             "width of its intervals cannot be checked. Have the estimator "
             "report `lower` and `upper` on every replicate."
         )
-    if max_ratio is not None and max_ratio <= 0:
-        raise ValueError(f"max_ratio must be positive, got {max_ratio}")
+    _check_sigmas(sigmas)
+    if max_ratio is not None and (not math.isfinite(max_ratio) or max_ratio <= 0):
+        raise ValueError(f"max_ratio must be positive and finite, got {max_ratio}")
     if not result.sampling_sd:
         raise AssertionError(
             f"{label}: the estimator did not vary across {result.reps} "

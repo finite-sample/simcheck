@@ -31,6 +31,11 @@ import numpy.typing as npt
 __all__ = ["MonteCarloResult"]
 
 
+def _shifted(values: np.ndarray) -> np.ndarray:
+    """Remove a common offset before computing moments without expanding the range."""
+    return values - np.clip(0.0, values.min(), values.max())
+
+
 @dataclass(frozen=True)
 class MonteCarloResult:
     """Sampling behavior of an estimator at one point.
@@ -136,14 +141,14 @@ class MonteCarloResult:
         """Mean deviation of the estimate from the truth."""
         if self._all_estimates_equal():
             return float(self.estimates[0]) - self.truth
-        return float(np.mean(self.estimates) - self.truth)
+        return float(np.mean(self.estimates - self.truth))
 
     @property
     def sampling_sd(self) -> float:
         """The estimator's actual spread across replicates."""
         if self.reps < 2 or self._all_estimates_equal():
             return 0.0
-        return float(np.std(self.estimates, ddof=1))
+        return float(np.std(_shifted(self.estimates), ddof=1))
 
     @property
     def reported_se(self) -> float:
