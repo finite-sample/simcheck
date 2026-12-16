@@ -1031,3 +1031,44 @@ def test_the_gates_still_fire_under_python_o():
         "se_calibrated",
         "unbiased",
     }, f"under -O only these gates fired: {sorted(fired)}"
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -1.0])
+def test_invalid_slack_cannot_disable_a_gate(bad):
+    study = _study(coverage=0, se_scale=0.03)
+    intervals = _interval_study()
+    for function, args in [
+        (binomial_band, (0.95, 100)),
+        (assert_coverage, (study,)),
+        (assert_unbiased, (study,)),
+        (assert_power, (study, 0.8)),
+        (assert_se_calibrated, (study,)),
+        (se_ratio_tolerance, (study,)),
+        (assert_intervals_informative, (intervals,)),
+        (assert_narrower, (intervals, intervals)),
+        (assert_more_powerful, (study, study)),
+    ]:
+        with pytest.raises(ValueError, match="sigmas"):
+            function(*args, sigmas=bad)
+    with pytest.raises(ValueError, match="tolerance"):
+        assert_se_calibrated(study, tolerance=bad)
+    with pytest.raises(ValueError, match="max_ratio"):
+        assert_intervals_informative(intervals, max_ratio=bad)
+
+
+def test_large_origin_does_not_hide_bias():
+    # The four errors have sum 1 and sum of squares 1 in every block.
+    for origin in (0.0, 2.0**52):
+        values = np.tile([0.0, 0.0, 0.0, 1.0], 100) + origin
+        study = MonteCarloResult(values, np.ones(400), None, None, origin)
+        assert study.bias == 0.25
+        assert study.sampling_sd == pytest.approx(math.sqrt(75 / 399))
+        with pytest.raises(AssertionError, match="standard errors from zero"):
+            assert_unbiased(study)
+
+
+def test_undefined_width_cannot_establish_a_narrower_interval():
+    invalid = _interval_study()
+    invalid.uppers[0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        assert_narrower(invalid, _interval_study())

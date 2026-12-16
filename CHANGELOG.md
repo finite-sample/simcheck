@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Reject nonfinite tolerances and negative simulation slack. A missing
+  tolerance could make a study with zero coverage pass a 95% coverage check.
+  A comparison with undefined widths can no longer establish narrower intervals.
+- Compute bias from individual errors and remove common offsets before
+  measuring spread. Large baseline values could hide a detectable bias.
+
 ## [0.1.2] - 2026-11-21
 
 - `MonteCarloResult.se_ratio` now computes the observed standard deviation
