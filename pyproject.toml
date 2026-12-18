@@ -22,6 +22,7 @@ version = "0.1.2"
 Homepage = "https://github.com/finite-sample/simcheck"
 Documentation = "https://finite-sample.github.io/simcheck/"
 Repository = "https://github.com/finite-sample/simcheck"
+Issues = "https://github.com/finite-sample/simcheck/issues"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
