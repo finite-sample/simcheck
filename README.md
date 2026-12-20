@@ -1,4 +1,6 @@
+<!-- py-canon:title:start -->
 # simcheck: does your estimator behave as advertised?
+<!-- py-canon:title:end -->
 
 **Monte Carlo tests for statistical estimators.**
 
